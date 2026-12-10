@@ -99,6 +99,35 @@
   .foot{text-align:center;margin-top:22px;font-size:12px;color:var(--sub2);font-weight:500}
 
   @keyframes rise{to{opacity:1;transform:none}}
+  
+  /* 강의 후기 */
+  .rv-photo{width:100%;border-radius:14px;display:block;margin-bottom:14px;object-fit:cover}
+  .rv-course{background:var(--fill);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .rv-course .t{font-size:15.5px;font-weight:700}
+  .rv-course .d{font-size:12.5px;color:var(--mut, #8B95A1);margin-top:3px}
+  .rv-btn{display:block;width:100%;margin-top:12px;background:var(--blue);color:#fff;border:0;border-radius:12px;
+    font-size:15px;font-weight:700;padding:13px 0;font-family:inherit;cursor:pointer}
+  .rv-btn:active{background:var(--blue-d)}
+  .rv-btn.ghost{background:var(--blue-t);color:var(--blue-d)}
+  .rv-form{display:none;margin-top:12px}
+  .rv-form.open{display:block}
+  .rv-form input,.rv-form textarea{width:100%;border:1.5px solid var(--line);border-radius:12px;background:#fff;
+    font-family:inherit;font-size:15px;padding:12px 14px;margin-top:10px;color:var(--ink);outline:none}
+  .rv-form input:focus,.rv-form textarea:focus{border-color:var(--blue)}
+  .rv-form textarea{height:110px;resize:none}
+  .rv-stars{display:flex;gap:6px;margin-top:12px;justify-content:center}
+  .rv-stars span{font-size:30px;color:#D9DEE5;cursor:pointer;user-select:none}
+  .rv-stars span.on{color:#F5B50A}
+  .rv-item{padding:14px 2px;border-bottom:1px solid var(--line)}
+  .rv-item:last-child{border-bottom:0}
+  .rv-item .hd{display:flex;justify-content:space-between;align-items:center}
+  .rv-item .nm{font-size:14px;font-weight:700}
+  .rv-item .st{font-size:12.5px;color:#F5B50A;letter-spacing:1px}
+  .rv-item .tx{font-size:14px;color:var(--slate);margin-top:6px;line-height:1.6;word-break:break-all}
+  .rv-item .dt{font-size:11.5px;color:#B0B8C1;margin-top:6px}
+  .rv-empty{text-align:center;font-size:13.5px;color:#8B95A1;padding:18px 0}
+  .rv-done{display:none;text-align:center;font-size:14.5px;font-weight:700;color:var(--green);padding:14px 0}
+  
   @media (prefers-reduced-motion:reduce){.card{animation:none;opacity:1;transform:none}*{transition:none!important}}
 </style>
 </head>
@@ -243,6 +272,26 @@
     </button>
   </section>
 
+  <!-- 강의 후기 -->
+  <section class="card" id="reviews">
+    <div class="sh"><span class="t">강의 후기</span><span class="c" id="rvCount">0</span></div>
+    <img class="rv-photo" id="rvPhoto" src="class_photo.jpg" alt="수강생 단체 사진" onerror="this.style.display='none'">
+    <div class="rv-course">
+      <div class="t" id="rvCourseT"></div>
+      <div class="d" id="rvCourseD"></div>
+      <button class="rv-btn" id="rvOpen">후기 남기기</button>
+      <div class="rv-form" id="rvForm">
+        <div class="rv-stars" id="rvStars"><span data-v="1">★</span><span data-v="2">★</span><span data-v="3">★</span><span data-v="4">★</span><span data-v="5">★</span></div>
+        <input id="rvName" type="text" maxlength="20" placeholder="이름 또는 닉네임">
+        <input id="rvHp" type="text" style="display:none" tabindex="-1" autocomplete="off">
+        <textarea id="rvText" maxlength="500" placeholder="교육에서 좋았던 점, 아쉬웠던 점을 자유롭게 남겨주세요 :)"></textarea>
+        <button class="rv-btn" id="rvSubmit">등록하기</button>
+      </div>
+      <div class="rv-done" id="rvDone">소중한 후기 감사합니다! 🙏</div>
+    </div>
+    <div id="rvList" style="margin-top:6px"><div class="rv-empty">아직 등록된 후기가 없습니다. 첫 후기를 남겨주세요!</div></div>
+  </section>
+
   <div class="foot">김기봉</div>
 
 </main>
@@ -280,6 +329,80 @@
     a.href=URL.createObjectURL(blob);a.download=CONFIG.name+".vcf";a.click();
     URL.revokeObjectURL(a.href);
   });
+
+  /* ───── 강의 후기 (Supabase) ───── */
+  var RV = {
+    url: "https://bqyepkbajnnguhhcixfv.supabase.co",
+    key: "sb_publishable_AwVceidlNTz43YGKsIwh0w_G5X0g5kS",
+    course: {
+      id: "shortform-2026-12",
+      title: "숏폼 크리에이터 양성교육",
+      desc: "2026. 12. 16 ~ 12. 30 · 원주영상미디어센터 · 강사 김기봉"
+    }
+  };
+  var rvReady = RV.url.indexOf("http") === 0;
+  var rvRating = 5;
+  document.getElementById("rvCourseT").textContent = RV.course.title;
+  document.getElementById("rvCourseD").textContent = RV.course.desc;
+
+  function rvHdr(){ return {"apikey":RV.key,"Authorization":"Bearer "+RV.key,"Content-Type":"application/json"}; }
+  function rvEsc(s){ var d=document.createElement("div"); d.textContent=s; return d.innerHTML; }
+  function rvStarsTxt(n){ return "★★★★★".slice(0,n); }
+  function rvDate(iso){ var d=new Date(iso); return d.getFullYear()+"."+(d.getMonth()+1)+"."+d.getDate(); }
+
+  function rvRender(rows){
+    var list=document.getElementById("rvList");
+    document.getElementById("rvCount").textContent=rows.length;
+    if(!rows.length){ list.innerHTML='<div class="rv-empty">아직 등록된 후기가 없습니다. 첫 후기를 남겨주세요!</div>'; return; }
+    list.innerHTML=rows.map(function(r){
+      return '<div class="rv-item"><div class="hd"><span class="nm">'+rvEsc(r.name)+'</span><span class="st">'+rvStarsTxt(r.rating)+'</span></div>'+
+             '<div class="tx">'+rvEsc(r.content)+'</div><div class="dt">'+rvDate(r.created_at)+'</div></div>';
+    }).join("");
+  }
+
+  function rvLoad(){
+    if(!rvReady) return;
+    fetch(RV.url+"/rest/v1/lecture_reviews?course_id=eq."+RV.course.id+"&approved=eq.true&order=created_at.desc&limit=100",{headers:rvHdr()})
+      .then(function(r){return r.json();}).then(function(rows){ if(Array.isArray(rows)) rvRender(rows); })
+      .catch(function(){});
+  }
+
+  document.getElementById("rvOpen").addEventListener("click",function(){
+    var f=document.getElementById("rvForm");
+    f.classList.toggle("open");
+    this.textContent=f.classList.contains("open")?"접기":"후기 남기기";
+    this.classList.toggle("ghost");
+  });
+
+  var stars=document.querySelectorAll("#rvStars span");
+  function paintStars(){ stars.forEach(function(s){ s.classList.toggle("on", +s.dataset.v<=rvRating); }); }
+  stars.forEach(function(s){ s.addEventListener("click",function(){ rvRating=+this.dataset.v; paintStars(); }); });
+  paintStars();
+
+  document.getElementById("rvSubmit").addEventListener("click",function(){
+    if(!rvReady){ alert("후기 기능 준비 중입니다. 조금만 기다려주세요!"); return; }
+    var name=document.getElementById("rvName").value.trim();
+    var text=document.getElementById("rvText").value.trim();
+    if(document.getElementById("rvHp").value) return;                 // 봇 차단
+    if(name.length<1){ alert("이름 또는 닉네임을 입력해주세요."); return; }
+    if(text.length<2){ alert("후기 내용을 입력해주세요."); return; }
+    if(localStorage.getItem("rv_"+RV.course.id)){ alert("이미 후기를 남겨주셨어요. 감사합니다!"); return; }
+    var btn=this; btn.disabled=true; btn.textContent="등록 중...";
+    fetch(RV.url+"/rest/v1/lecture_reviews",{method:"POST",headers:rvHdr(),
+      body:JSON.stringify({course_id:RV.course.id,name:name,rating:rvRating,content:text})})
+      .then(function(r){
+        if(!r.ok) throw new Error();
+        try{ localStorage.setItem("rv_"+RV.course.id,"1"); }catch(e){}
+        document.getElementById("rvForm").classList.remove("open");
+        document.getElementById("rvOpen").style.display="none";
+        document.getElementById("rvDone").style.display="block";
+        rvLoad();
+      })
+      .catch(function(){ alert("등록에 실패했어요. 잠시 후 다시 시도해주세요."); })
+      .finally(function(){ btn.disabled=false; btn.textContent="등록하기"; });
+  });
+
+  rvLoad();
 </script>
 </body>
 </html>
