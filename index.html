@@ -100,6 +100,28 @@
 
   @keyframes rise{to{opacity:1;transform:none}}
   
+  /* 영상 제출 */
+  .up-box{background:var(--fill);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .up-box .t{font-size:15.5px;font-weight:700}
+  .up-box .d{font-size:12.5px;color:var(--sub2);margin-top:4px;line-height:1.65}
+  .up-rule{display:flex;gap:8px;align-items:flex-start;background:var(--blue-t);border-radius:10px;
+    padding:11px 12px;margin-top:12px}
+  .up-rule .n{flex:0 0 18px;height:18px;border-radius:50%;background:var(--blue);color:#fff;
+    font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
+  .up-rule .x{font-size:12.5px;color:var(--blue-d);line-height:1.55;font-weight:600}
+  .up-form input[type=text]{width:100%;border:1.5px solid var(--line);border-radius:12px;background:#fff;
+    font-family:inherit;font-size:15px;padding:12px 14px;margin-top:12px;color:var(--ink);outline:none}
+  .up-form input[type=text]:focus{border-color:var(--blue)}
+  .up-file{display:block;margin-top:10px;border:1.5px dashed #D9DEE5;border-radius:12px;padding:20px 14px;
+    text-align:center;font-size:14px;color:var(--sub2);cursor:pointer;word-break:break-all;line-height:1.5}
+  .up-file.on{border-color:var(--blue);border-style:solid;color:var(--blue-d);background:var(--blue-t);font-weight:600}
+  .up-bar{display:none;height:8px;border-radius:99px;background:var(--line);margin-top:12px;overflow:hidden}
+  .up-bar.on{display:block}
+  .up-bar i{display:block;height:100%;width:0;background:var(--blue);border-radius:99px;transition:width .25s}
+  .up-msg{font-size:13px;margin-top:11px;text-align:center;color:var(--sub2);line-height:1.6;min-height:1px}
+  .up-msg.err{color:#F04452;font-weight:600}
+  .up-msg.ok{color:var(--green);font-weight:700;font-size:14.5px}
+
   /* 강의 후기 */
   .rv-photo{width:100%;border-radius:14px;display:block;margin-bottom:14px;object-fit:cover}
   .rv-course{background:var(--fill);border:1px solid var(--line);border-radius:14px;padding:16px}
@@ -272,6 +294,26 @@
     </button>
   </section>
 
+  <!-- 영상 제출 -->
+  <section class="card" id="upload">
+    <div class="sh"><span class="t">영상 제출</span></div>
+    <div class="up-box">
+      <div class="t" id="upCourseT"></div>
+      <div class="d">편집을 마친 영상을 여기에 올려주세요.</div>
+      <div class="up-rule"><span class="n">1</span><span class="x">여러 개로 나뉜 영상은 <b>하나로 합쳐서</b> 올려주세요</span></div>
+      <div class="up-rule"><span class="n">2</span><span class="x">편집을 마친 <b>1분 이내</b> 완성본만 받습니다</span></div>
+      <div class="up-rule"><span class="n">3</span><span class="x">50MB가 넘으면 캡컷 내보내기에서 <b>720p</b>를 고르면 줄어듭니다</span></div>
+      <div class="up-form">
+        <input id="upName" type="text" maxlength="20" placeholder="이름 (예: 김기봉)">
+        <label class="up-file" id="upLabel" for="upFile">영상 파일 고르기</label>
+        <input id="upFile" type="file" accept="video/*" style="display:none">
+        <div class="up-bar" id="upBar"><i id="upFill"></i></div>
+        <button class="rv-btn" id="upSubmit">제출하기</button>
+        <div class="up-msg" id="upMsg"></div>
+      </div>
+    </div>
+  </section>
+
   <!-- 강의 후기 -->
   <section class="card" id="reviews">
     <div class="sh"><span class="t">강의 후기</span><span class="c" id="rvCount">0</span></div>
@@ -403,6 +445,104 @@
   });
 
   rvLoad();
+
+  /* ───── 영상 제출 (Supabase Storage) ───── */
+  var UP = { bucket:"lecture-videos", maxMB:50, maxSec:90 };
+  var upFile = null, upDur = 0;
+  document.getElementById("upCourseT").textContent = RV.course.title;
+
+  function upSay(t,cls){
+    var m=document.getElementById("upMsg");
+    m.textContent=t||""; m.className="up-msg"+(cls?" "+cls:"");
+  }
+  function upStamp(){
+    var d=new Date(), p=function(n){return (n<10?"0":"")+n;};
+    return String(d.getFullYear()).slice(2)+p(d.getMonth()+1)+p(d.getDate());
+  }
+
+  function upSec(n){
+    n=Math.round(n);
+    return n<60 ? n+"초" : Math.floor(n/60)+"분 "+(n%60)+"초";
+  }
+  function upLabelText(){
+    var lb=document.getElementById("upLabel");
+    var t=upFile.name+"  ·  "+(upFile.size/1048576).toFixed(1)+"MB";
+    if(upDur>0) t+="  ·  "+upSec(upDur);
+    lb.textContent=t;
+    lb.classList.add("on");
+  }
+
+  document.getElementById("upFile").addEventListener("change",function(){
+    var f=this.files[0], lb=document.getElementById("upLabel");
+    if(!f){ upFile=null; upDur=0; lb.textContent="영상 파일 고르기"; lb.classList.remove("on"); upSay(""); return; }
+    upFile=f; upDur=0;
+    lb.textContent="확인 중...";
+    lb.classList.add("on");
+    upSay("");
+    var v=document.createElement("video");
+    v.preload="metadata";
+    v.onloadedmetadata=function(){
+      upDur=(isFinite(v.duration)&&v.duration>0)?v.duration:0;
+      URL.revokeObjectURL(v.src);
+      upLabelText();
+      if(upDur>UP.maxSec){
+        upSay(upSec(upDur)+"짜리입니다. 편집해서 1분 안쪽으로 줄인 영상을 올려주세요.","err");
+      }
+    };
+    v.onerror=function(){ upDur=0; URL.revokeObjectURL(v.src); upLabelText(); };
+    v.src=URL.createObjectURL(f);
+  });
+
+  document.getElementById("upSubmit").addEventListener("click",function(){
+    var raw=document.getElementById("upName").value.trim();
+    var name=raw.replace(/[^가-힣A-Za-z0-9]/g,"");
+    if(name.length<1){ upSay("이름을 입력해주세요.","err"); return; }
+    if(!upFile){ upSay("영상 파일을 골라주세요.","err"); return; }
+    if(upDur>UP.maxSec){
+      upSay(upSec(upDur)+"짜리입니다. 편집해서 1분 안쪽으로 줄인 영상을 올려주세요.\n찍은 원본이 아니라 완성본을 제출하시면 됩니다.","err");
+      return;
+    }
+    var mb=upFile.size/1048576;
+    if(mb>UP.maxMB){
+      upSay(mb.toFixed(0)+"MB입니다. "+UP.maxMB+"MB 이하로 줄여주세요.\n캡컷 내보내기에서 720p를 고르면 절반으로 줄어듭니다.","err");
+      return;
+    }
+    var ext=(upFile.name.split(".").pop()||"mp4").toLowerCase();
+    if(ext.length>5) ext="mp4";
+    var path=upStamp()+"_"+name+"."+ext;
+
+    var btn=this; btn.disabled=true; btn.textContent="올리는 중...";
+    document.getElementById("upBar").classList.add("on");
+    document.getElementById("upFill").style.width="0%";
+
+    var xhr=new XMLHttpRequest();
+    xhr.open("POST",RV.url+"/storage/v1/object/"+UP.bucket+"/"+encodeURIComponent(path));
+    xhr.setRequestHeader("apikey",RV.key);
+    xhr.setRequestHeader("Authorization","Bearer "+RV.key);
+    xhr.setRequestHeader("x-upsert","true");
+    xhr.upload.onprogress=function(e){
+      if(!e.lengthComputable) return;
+      var pct=Math.round(e.loaded/e.total*100);
+      document.getElementById("upFill").style.width=pct+"%";
+      upSay(pct+"%  ·  올리는 중입니다. 화면을 끄지 마세요.");
+    };
+    xhr.onload=function(){
+      btn.disabled=false; btn.textContent="제출하기";
+      if(xhr.status>=200&&xhr.status<300){
+        document.getElementById("upFill").style.width="100%";
+        upSay("제출 완료! "+path+" 로 저장됐습니다 🙏","ok");
+      }else{
+        document.getElementById("upBar").classList.remove("on");
+        upSay("업로드에 실패했습니다. 잠시 후 다시 시도해주세요.","err");
+      }
+    };
+    xhr.onerror=function(){
+      btn.disabled=false; btn.textContent="제출하기";
+      document.getElementById("upBar").classList.remove("on");
+      upSay("연결이 끊겼습니다. 와이파이를 확인하고 다시 시도해주세요.","err");
+    };
+    xhr.send(upFile);
+  });
 </script>
 </body>
 </html>
