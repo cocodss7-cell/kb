@@ -533,7 +533,10 @@
         upSay("제출 완료! "+path+" 로 저장됐습니다 🙏","ok");
       }else{
         document.getElementById("upBar").classList.remove("on");
-        upSay("업로드에 실패했습니다. 잠시 후 다시 시도해주세요.","err");
+        var det="";
+        try{ var j=JSON.parse(xhr.responseText); det=j.message||j.error||j.statusCode||""; }
+        catch(e){ det=(xhr.responseText||"").slice(0,140); }
+        upSay("업로드 실패 ("+xhr.status+") "+det+"\n화면을 그대로 두고 강사에게 보여주세요.","err");
       }
     };
     xhr.onerror=function(){
